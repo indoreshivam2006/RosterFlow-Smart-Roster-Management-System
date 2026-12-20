@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: rosterflow
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: false
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SECURE_COOKIE
+        value: "1"
+      - key: DISABLE_DOCS
+        value: "1"
+      - key: TRUST_PROXY_HEADERS
+        value: "1"
+      - key: REQUIRE_LOGIN
+        sync: false
+      - key: OPS_DEMO_PASSWORD
+        sync: false
+      - key: ALLOW_PUBLIC_REGISTER
+        value: "0"
+      - key: ALLOWED_ORIGINS
+        sync: false

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openaudit.se/schema/config.json",
+  "ignore": {
+    "fingerprints": [
+      {
+        "fingerprint": "7194f0d36be51a0e",
+        "reason": "Disposable unit-test fixture password for temporary SQLite database; not a live credential."
+      }
+    ]
+  }
+}
