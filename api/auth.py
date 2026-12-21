@@ -293,7 +293,7 @@ def last_update(conn, space: str) -> dict | None:
         .order_by(audit_log.c.revision.desc())
         .limit(1)
     ).mappings().first()
-    return dict(row) if row else None
+    return {k: v for k, v in row.items() if k != 'space'} if row else None
 
 
 def read_audit(conn, space: str) -> dict:
@@ -307,7 +307,7 @@ def read_audit(conn, space: str) -> dict:
         .mappings()
         .all()
     )
-    items = [dict(r) for r in rows]
+    items = [{k: v for k, v in r.items() if k != "space"} for r in rows]
     updates = [r for r in items if r["kind"] == "update"]
     logins = [r for r in items if r["kind"] in ("login", "register", "logout")]
     return {

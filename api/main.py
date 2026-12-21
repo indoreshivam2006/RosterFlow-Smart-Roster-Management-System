@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import Cookie, FastAPI, HTTPException, Query, Request, Response
 from fastapi import Path as Param
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -52,7 +53,7 @@ from api.db import (
 )
 from api.forms import Command
 from api.responses import HistoryEntry, MonthView
-from api.seed import seed
+from api.seed import sample_data, seed
 
 IST = ZoneInfo("Asia/Kolkata")
 REQUIRE_LOGIN = os.environ.get("REQUIRE_LOGIN") == "1"
@@ -69,7 +70,7 @@ ALLOWED_ORIGINS = frozenset(
     for o in os.environ.get("ALLOWED_ORIGINS", "").split(",")
     if o.strip()
 )
-HIDE_DOCS = REQUIRE_LOGIN or os.environ.get("DISABLE_DOCS") == "1"
+HIDE_DOCS = REQUIRE_LOGIN or os.environ.get("DISABLE_DOCS", "1") == "1"
 RATE_LIMIT_ENABLED = os.environ.get("RATE_LIMIT_ENABLED", "1") != "0"
 MAX_RATE_KEYS = 4096
 SOLVER_SEMAPHORE = BoundedSemaphore(max(1, int(os.environ.get("MAX_CONCURRENT_SOLVES", "2"))))
@@ -117,7 +118,7 @@ app.add_middleware(GZipMiddleware, minimum_size=2000, compresslevel=4)
 Month = Annotated[str, Param(pattern=r"^20[0-9]{2}-(0[1-9]|1[0-2])$")]
 Session = Annotated[str | None, Cookie(alias="rf_session")]
 ManagerToken = Annotated[str | None, Cookie(alias="rf_manager")]
-LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
 
 
 class LoginBody(BaseModel):
@@ -152,7 +153,10 @@ def _enforce_rate(key: str, limit: int, window_seconds: int) -> None:
 
 
 def _origin_parts(url: str) -> tuple[str, str, int] | None:
-    parsed = urlparse(url)
+    try:
+        parsed = urlparse(url)
+    except ValueError:
+        return None
     scheme = (parsed.scheme or "").lower()
     host = (parsed.hostname or "").lower()
     if scheme not in ("http", "https") or not host:
@@ -174,7 +178,7 @@ def same_origin(request):
         return False
     origin = request.headers.get("origin")
     if not origin:
-        return True
+        return sec_fetch in ("", "same-origin", "none")
     origin_parts = _origin_parts(origin)
     if not origin_parts:
         return False
@@ -193,16 +197,16 @@ def same_origin(request):
     target_parts = _origin_parts(f"{scheme}://{raw_host}")
     if not target_parts:
         return False
-    if origin_parts == target_parts:
-        return True
-    # Allow Next.js local dev server (localhost:3000) to proxy to loopback API (127.0.0.1:8000).
-    return (
-        not REQUIRE_LOGIN
-        and origin_parts[0] == "http"
-        and target_parts[0] == "http"
-        and origin_parts[1] in LOOPBACK_HOSTS
-        and target_parts[1] in LOOPBACK_HOSTS
-    )
+    return origin_parts == target_parts
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request, err):
+    # Avoid returning raw input, including credentials and invalid request bodies.
+    if request.url.path.startswith("/api/auth/"):
+        return JSONResponse({"detail": "Check the account fields and password length."}, 422)
+    errors = [{"loc": e["loc"], "msg": e["msg"]} for e in err.errors()]
+    return JSONResponse({"detail": errors}, 422)
 
 
 @app.middleware("http")
@@ -215,7 +219,7 @@ async def private(request, call_next):
         res.headers["Cache-Control"] = "private, no-store"
     res.headers["X-Content-Type-Options"] = "nosniff"
     res.headers["X-Frame-Options"] = "DENY"
-    res.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    res.headers["Referrer-Policy"] = "no-referrer"
     res.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     res.headers["Content-Security-Policy"] = (
         "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
@@ -331,9 +335,24 @@ def _require_manager(conn, space: str, manager_token: str | None):
     return mgr
 
 
-def _check_read_access(conn, space, manager_token):
+def _can_register(conn, space):
+    # A guest may only initialise a pristine, manager-free sample workspace.
+    return (
+        ALLOW_PUBLIC_REGISTER
+        and conn.scalar(select(spaces.c.revision).where(spaces.c.id == space)) == 1
+        and conn.scalar(select(managers.c.id).where(managers.c.space == space).limit(1)) is None
+    )
+
+
+def _read_view(conn, store, manager_token, month, revision):
     if REQUIRE_LOGIN:
-        _require_manager(conn, space, manager_token)
+        _require_manager(conn, store.space, manager_token)
+    elif not current_manager(conn, store.space, manager_token):
+        return view(sample_data(), month, 1)
+    data = store.load()
+    if store.revision() != revision:
+        raise HTTPException(409, "Roster changed during loading. Retry.")
+    return view(data, month, revision)
 
 
 def _profile(conn, space, mgr):
@@ -345,7 +364,7 @@ def _profile(conn, space, mgr):
     return {
         "signedIn": mgr is not None,
         "requireLogin": REQUIRE_LOGIN,
-        "allowPublicRegister": ALLOW_PUBLIC_REGISTER,
+        "allowPublicRegister": _can_register(conn, space),
         "user": mgr,
         "lastUpdate": latest,
     }
@@ -434,7 +453,7 @@ def auth_register(
         s = workspace(conn, token)
         actor = current_manager(conn, s.space, manager_token)
         is_admin = actor is not None and actor["role"] in ADMIN_ROLES
-        if not ALLOW_PUBLIC_REGISTER and not is_admin:
+        if not is_admin and not _can_register(conn, s.space):
             raise HTTPException(
                 403, "Registration is disabled. Ask an administrator for an account."
             )
@@ -451,7 +470,8 @@ def auth_register(
         )
         if exists is not None:
             raise HTTPException(409, "Could not register account. Check your details or sign in.")
-        mid = "mgr_" + uid()[:10]
+        # A unique per-space primary key serialises concurrent first registrations.
+        mid = "mgr_" + uid()[:10] if is_admin else "owner"
         conn.execute(
             managers.insert().values(
                 space=s.space,
@@ -528,12 +548,8 @@ def roster(
                 raise HTTPException(401, "Sign in as an operations manager to continue.")
             s, revision = _create_workspace(conn, request, response)
         else:
-            _check_read_access(conn, s.space, manager_token)
             touch_space(conn, s.space)
-        data = s.load()
-        if s.revision() != revision:
-            raise HTTPException(409, "Roster changed during loading. Retry.")
-        return view(data, month, revision)
+        return _read_view(conn, s, manager_token, month, revision)
 
 
 @app.post("/api/rosters/{month}", response_model=MonthView)
@@ -548,8 +564,7 @@ def update(
         # Read-only recheck avoids taking a write lock or failing on concurrent edits.
         with engine.begin() as conn:
             s = workspace(conn, token)
-            _check_read_access(conn, s.space, manager_token)
-            return view(s.load(), month, s.revision())
+            return _read_view(conn, s, manager_token, month, s.revision())
     with engine.begin() as conn:
         s = workspace(conn, token)
         mgr = _require_manager(conn, s.space, manager_token)
@@ -591,7 +606,7 @@ def update(
 def history(month: Month, token: Session = None, manager_token: ManagerToken = None):
     with engine.begin() as conn:
         s = workspace(conn, token)
-        _check_read_access(conn, s.space, manager_token)
+        _require_manager(conn, s.space, manager_token)
         t = tables["history"]
         return (
             conn.execute(
@@ -604,6 +619,14 @@ def history(month: Month, token: Session = None, manager_token: ManagerToken = N
         )
 
 
+class RosterStaticFiles(StaticFiles):
+    async def get_response(self, path, scope):
+        # Next exports each page as route.html alongside its navigation payloads.
+        if path in {"overview", "roster", "coverage", "people", "brands", "availability"}:
+            path += ".html"
+        return await super().get_response(path, scope)
+
+
 folder = Path(__file__).resolve().parents[1] / "web" / "out"
 if folder.exists():
-    app.mount("/", StaticFiles(directory=folder, html=True), name="web")
+    app.mount("/", RosterStaticFiles(directory=folder, html=True), name="web")

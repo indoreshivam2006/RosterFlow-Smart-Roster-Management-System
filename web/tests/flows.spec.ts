@@ -23,6 +23,9 @@ async function nav(p: Page, label: string) {
     await btn(p, "Toggle navigation").click();
     await p.locator("aside nav button").filter({ hasText: label }).click();
   }
+  await expect(p.locator('header nav [aria-current="page"]')).toContainText(
+    label,
+  );
 }
 
 async function addTimeOff(
@@ -34,6 +37,7 @@ async function addTimeOff(
   finish?: string,
 ) {
   await nav(p, "Availability");
+  await btn(p, "Time off").click();
   await btn(p, "Add time off").click();
   const dialog = p.getByRole("dialog");
   await dialog
@@ -51,6 +55,7 @@ async function addTimeOff(
 
 async function openRiverDay(p: Page, day = "2027-01-11") {
   await nav(p, "Coverage");
+  await btn(p, "Clear filters").click();
   await p.getByLabel("Day", { exact: true }).selectOption(day);
   await p.getByLabel("All brands").selectOption("river");
 }
@@ -115,6 +120,50 @@ test("view mode, manager edits, logout and sign-in on the same workspace", async
   ).toBeLessThanOrEqual(390);
 });
 
+test("deep links, filters, history and client-side navigation", async ({
+  page: p,
+}) => {
+  await p.goto("/coverage?month=2027-01&brand=river");
+  await expect(p.getByLabel("All brands")).toHaveValue("river");
+  await p.getByLabel("Day", { exact: true }).selectOption("2027-01-11");
+  await expect(p.locator(".summary")).toContainText("2/2");
+  await p.reload();
+  await expect(p.getByLabel("Day", { exact: true })).toHaveValue("2027-01-11");
+  const header = await p.locator("header.topnav").elementHandle();
+  await nav(p, "People & pods");
+  await expect(p).toHaveURL(/\/people\?/);
+  await btn(p, "Pods").click();
+  await expect(p).toHaveURL(/tab=pods/);
+  await p.goBack();
+  await expect(p.locator(".summary")).toContainText("2/2");
+  await p.goForward();
+  await expect(p).toHaveURL(/people\?.*tab=pods/);
+  await nav(p, "Coverage");
+  await expect(p.getByLabel("All brands")).toHaveValue("river");
+  expect(await header?.evaluate((el) => el.isConnected)).toBe(true);
+  await btn(p, "Next month").click();
+  await expect(p.locator(".state")).toHaveText("Not generated");
+  await expect(p.getByLabel("Day", { exact: true })).toHaveValue("");
+  await expect(p.getByLabel("All brands")).toHaveValue("river");
+  for (const route of [
+    "overview",
+    "roster",
+    "people",
+    "brands",
+    "availability",
+  ]) {
+    await p.goto("/" + route + "?month=2027-02");
+    await expect(p.getByLabel("Select month")).toHaveValue("2027-02");
+    await expect(p.locator(".pagepane")).toBeVisible();
+  }
+  await p.goto("/people?month=invalid&tab=unknown");
+  await expect(p.getByLabel("Select month")).toHaveValue("2027-01");
+  await expect(btn(p, "Employees")).toBeVisible();
+  await p.getByLabel("Search").pressSequentially("Rahul");
+  await expect(p.getByLabel("Search")).toHaveValue("Rahul");
+  await expect(p).toHaveURL(/search=Rahul/);
+});
+
 test.describe("Manager workspace", () => {
   test.beforeEach(async ({ page: p }) => {
     await p.request.get("/api/auth/me");
@@ -143,6 +192,8 @@ test.describe("Manager workspace", () => {
     await expect(counts).toContainText("0/2");
 
     await p.reload();
+    await expect(counts).toContainText("0/2");
+    await nav(p, "Overview");
     await expect(p.getByText("809 of 811 positions")).toBeVisible();
 
     await openRiverDay(p);
@@ -187,8 +238,7 @@ test.describe("Manager workspace", () => {
       "Availability",
       "Overview",
     ]) {
-      await btn(p, "Toggle navigation").click();
-      await p.locator("aside nav button").filter({ hasText: screen }).click();
+      await nav(p, screen);
       expect(
         await p.locator("body").evaluate((el) => el.scrollWidth),
       ).toBeLessThanOrEqual(390);
@@ -275,6 +325,9 @@ test.describe("Manager workspace", () => {
     ).toBeVisible();
     await p.unroute("**/api/rosters/*");
     await btn(p, "Retry / reload").click();
+    await expect(p.getByLabel("Select month")).toHaveValue("2027-02");
+    await expect(p.locator(".state")).toHaveText("Draft");
+    await btn(p, "Previous month").click();
     await expect(p.locator(".state")).toHaveText("Finalised");
   });
 

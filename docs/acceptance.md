@@ -1,14 +1,15 @@
 # Verification record
 
-The current release passed **21 backend tests and 10 browser tests** on Windows with Python 3.13.12, Node.js 25 and installed Chrome. The checks used fresh SQLite databases, all four migrations and fictional records. Playwright ran against the production frontend served by FastAPI.
+The current release passed **23 backend tests and 11 browser tests** on Windows with Python 3.13.12, Node.js 25 and installed Chrome. The checks used fresh SQLite databases, all four migrations and fictional records. Playwright ran against the production frontend served by FastAPI. `npm audit` and `pip-audit` reported zero known vulnerabilities.
 
 ## Results
 
 | Check | Observed result |
 | --- | --- |
 | Initial roster | 30 employees, four pods, 20 brands, 776 open blocks, 829 duties and 811 of 811 positions covered |
-| Signed-out access | All five roster views are available. Edit, assignment, removal, generation, finalisation and holiday import controls are hidden. The footer shows View mode and the last update. |
-| API permissions | Guest previews and writes return 401 without changing records or revision. Rechecking coverage works. Manager logs are private. A manager session from a different workspace cannot grant access. |
+| Page navigation | All six paths opened directly. Refresh retained River and the selected day. Back and Forward restored the prior section and tab while the shared header stayed mounted. Changing month retained the brand and cleared the date. Rapid typing preserved the full search term in the URL. |
+| Signed-out access | All five roster views display fictional sample data. Edit, assignment, removal, generation, finalisation and holiday import controls are hidden. Saved workspace records, history and finalised snapshots stay hidden. The footer shows View mode and only the last update timestamp. |
+| API permissions | Guest previews, writes and saved history return 401 without changing records or revision. Post-logout self-registration returns 403. Rechecking coverage returns sample data when signed out. Manager logs are private. A manager session from a different workspace cannot grant access. Private files (`.env`, `roster.db`, `.git/config`, source files, `/docs` by default) return 404. Auth validation errors redact submitted passwords. |
 | Manager session | Registration, logout, subsequent login, mobile logout, session expiry and configured initial manager access passed. A saved change records its author. A preview leaves no update entry. |
 | Calendar and holidays | Sunday, holiday, weekday and date overrides passed. The Maharashtra 2027 calendar returned 23 dates with the pinned library. Repeating the national import preserved existing dates. |
 | Scheduling | Eligibility dates, fixed rest, preferred days, partial absences, incompatible shifts, constrained choices and leap-year dates passed. At Terra, three employees' monthly duty totals differed by at most one. |
@@ -30,7 +31,7 @@ npm.cmd --prefix web run check
 npm.cmd --prefix web run lint
 ```
 
-For the browser suite, start a separate test server from the project root. Use a fresh server per run. The ten independent browser contexts each register a manager, which reaches the registration limit for a five-minute window.
+For the browser suite, start a separate test server from the project root. Use a fresh server per run. Ten tests register a manager, which reaches the registration limit for a five-minute window. The navigation test uses a signed-out workspace.
 
 ```powershell
 $env:DATABASE_URL = "sqlite:///browser-tests.db"

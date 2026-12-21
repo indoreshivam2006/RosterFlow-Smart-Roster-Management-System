@@ -27,6 +27,6 @@ FastAPI serves the static frontend and JSON API on one origin. Each browser prof
 
 ## Development assistance
 
-OpenAI Codex assisted with implementation, testing, documentation and review. Runtime scheduling uses deterministic constraints and requires no AI account or API key.
+AI-assisted development tools were used during implementation, testing, documentation and review. Runtime scheduling uses deterministic constraints and requires no AI account or API key.
 
 [Implementation notes](learning-guide.md) · [Verification](acceptance.md) · [Project overview](../README.md)

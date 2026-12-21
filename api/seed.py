@@ -206,6 +206,15 @@ def _solved_seed():
     return data, status, duties
 
 
+def sample_data():
+    """Build a guest view without reading any saved workspace records."""
+    fixture_data, status, duties = _solved_seed()
+    data = deepcopy(fixture_data)
+    data["rosters"] = [dict(id=MONTH, status="Draft", solver=status)]
+    data["duties"] = [dict(d, id=f"sample-{i}") for i, d in enumerate(duties)]
+    return data
+
+
 def seed(store):
     if store.read("pods"):
         return

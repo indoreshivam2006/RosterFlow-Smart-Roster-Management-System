@@ -1,17 +1,56 @@
+# Python / virtualenvs / caches
 .venv/
+venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
 .ruff_cache/
-*.db*
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Environment variables & secrets (keep .env.example)
 .env
-.env.local
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+credentials.json
+secrets.*
+
+# Local databases & dumps
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.dump
+*.sql
+*.bak
+
+# Node / Next.js / Playwright
 node_modules/
 .next/
 out/
+coverage/
 *.tsbuildinfo
 test-results/
 playwright-report/
+
+# Logs, temp artifacts, archives & private docs
 *.log
 tmp/
 release/
+*.pdf
+
+# OS / editor metadata
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo

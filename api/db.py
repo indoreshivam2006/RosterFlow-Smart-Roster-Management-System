@@ -78,12 +78,15 @@ def prune_spaces(conn, keep_space=None):
     all_spaces = conn.scalars(select(spaces.c.id).where(spaces.c.id != "sample")).all()
     if len(all_spaces) < MAX_SPACES:
         return
+    from api.auth import managers
+
+    owned = set(conn.scalars(select(managers.c.space)).all())
     # Order idle tracked spaces oldest-first; untracked legacy spaces are treated as oldest.
     tracked = dict(conn.execute(select(session_activity.c.space, session_activity.c.last_seen)).all())
     candidates = [
         (tracked.get(sid, 0), sid)
         for sid in all_spaces
-        if sid != keep_space and tracked.get(sid, 0) < now - IDLE_PRUNE_SECONDS
+        if sid != keep_space and sid not in owned and tracked.get(sid, 0) < now - IDLE_PRUNE_SECONDS
     ]
     candidates.sort()
     overflow = len(all_spaces) - MAX_SPACES + 1

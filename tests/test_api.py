@@ -376,7 +376,7 @@ def test_live_clock_and_india_holiday_sync(client):
 def test_view_mode_blocks_all_changes(visitor):
     c = visitor
     original = c.get(JAN).json()
-    assert c.get(JAN + "/history").json() == []
+    assert c.get(JAN + "/history").status_code == 401
     assert post(c, 1, "validate")["metrics"] == original["metrics"]
     for change in (
         leave("rahul"), dict(op="remove", table="holidays", id="jan26"),
@@ -386,7 +386,7 @@ def test_view_mode_blocks_all_changes(visitor):
         for preview in (True, False):
             post(c, 1, code=401, preview=preview, confirm=True, **change)
     assert c.get(JAN).json() == original
-    assert c.get(JAN + "/history").json() == []
+    assert c.get(JAN + "/history").status_code == 401
     assert c.get("/api/audit").status_code == 401
     sign_in(c)
     post(c, 1, **leave("rahul"))
@@ -396,7 +396,41 @@ def test_view_mode_blocks_all_changes(visitor):
     post(other, 1, code=401, **leave("rahul"))
     assert c.post("/api/auth/logout").status_code == 200
     post(c, 2, code=401, **leave("aman"))
-    assert c.get(JAN).json()["revision"] == 2
+    assert c.get(JAN).json() == original
+    assert post(c, 1, "validate") == original
+    assert c.get(JAN + "/history").status_code == 401
+    assert not c.get("/api/auth/me").json()["allowPublicRegister"]
+    assert c.post("/api/auth/register", json={
+        "name": "Another", "email": "another@example.com", "password": "test-only-example"
+    }).status_code == 403
+
+
+def test_guest_data_and_cookie_isolation(client):
+    c = client
+    post(c, 1, table="brands", data=dict(name="Private client", active=True,
+                                          days=[0], holidays=False))
+    assert "Private client" in c.get(JAN).text
+    other = TestClient(main.app)
+    sign_in(other)
+    assert "Private client" not in other.get(JAN).text
+    assert other.get(JAN + "/history").json() == []
+    assert "Private client" not in other.get("/api/audit").text
+    token = c.cookies["rf_manager"]
+    c.post("/api/auth/logout")
+    c.cookies.set("rf_manager", token)
+    assert "Private client" not in c.get(JAN).text
+    assert "Private client" not in c.post(JAN, json=dict(op="validate", revision=2)).text
+    post(c, 2, code=401, **leave("aman"))
+
+
+def test_private_files_and_validation_errors(visitor):
+    for path in ["/.env", "/roster.db", "/.git/config", "/api/main.py", "/web/package.json",
+                 "/release/RosterFlow-source.zip", "/docs", "/openapi.json", "/redoc"]:
+        assert visitor.get(path).status_code == 404
+    response = visitor.post("/api/auth/register", json={"password": "sensitive"})
+    assert response.status_code == 422 and "sensitive" not in response.text
+    assert visitor.post(JAN, headers={"origin": "http://localhost:9876"},
+                        json=dict(op="validate", revision=1)).status_code == 403
 
 
 def test_configured_manager_and_closed_registration(visitor, monkeypatch):
@@ -421,6 +455,9 @@ def test_configured_manager_and_closed_registration(visitor, monkeypatch):
 
 
 def test_team_manager_auth_and_audit(visitor, monkeypatch):
+    from secrets import token_urlsafe
+
+    pw = token_urlsafe(16)
     c = visitor
     c.get(JAN)
     me0 = c.get("/api/auth/me").json()
@@ -447,7 +484,7 @@ def test_team_manager_auth_and_audit(visitor, monkeypatch):
             "name": "Priya Ops",
             "email": "priya.ops@rosterflow.local",
             "role": "Senior Ops Manager",
-            "password": "StrongPassword!1",
+            "password": pw,
         },
     )
     assert reg.status_code == 200
@@ -460,7 +497,7 @@ def test_team_manager_auth_and_audit(visitor, monkeypatch):
                 "name": "Priya Dup",
                 "email": "priya.ops@rosterflow.local",
                 "role": "Operations Manager",
-                "password": "StrongPassword!1",
+                "password": pw,
             },
         ).status_code
         == 409
@@ -469,7 +506,7 @@ def test_team_manager_auth_and_audit(visitor, monkeypatch):
     assert c.post("/api/auth/logout").status_code == 200
     login = c.post(
         "/api/auth/login",
-        json={"email": "priya.ops@rosterflow.local", "password": "StrongPassword!1"},
+        json={"email": "priya.ops@rosterflow.local", "password": pw},
     )
     assert login.status_code == 200
     assert login.json()["user"]["name"] == "Priya Ops"

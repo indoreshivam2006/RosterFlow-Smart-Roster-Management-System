@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Pencil, Trash2, RefreshCw } from "lucide-react";
 import {
   Avatar,
+  directoryTabs,
   Editor,
   Modal,
   useApp,
@@ -71,11 +72,7 @@ const titles: Record<Table, string> = {
   allocations: "Assignments",
   duties: "Duties",
 };
-const groups: Table[][] = [
-  ["people", "pods", "allocations"],
-  ["brands", "services", "processes", "rules"],
-  ["availability", "holidays"],
-];
+const groups = Object.values(directoryTabs);
 const sectionNotes: Record<Exclude<Table, "duties">, string> = {
   people:
     "Staff, pods, shift hours, weekly rest, preferred offs and monthly duty load.",
@@ -119,8 +116,8 @@ const calendar = (a: Row) =>
             ? "Mon–Fri"
             : daysText(a.days)) +
       (a.holidays ? " · Incl. holidays" : " · Excl. holidays");
-export function Directory({ table }: { table: Table }) {
-  const { d, r, f, filter, edit, go, canEdit } = useApp();
+export function Directory() {
+  const { table, d, r, f, filter, edit, go, canEdit } = useApp();
   const hasActions = canEdit || table === "people" || table === "brands";
   const [syncOpen, setSyncOpen] = useState(false);
   const group = groups.find((g) => g.includes(table)) || groups[0];

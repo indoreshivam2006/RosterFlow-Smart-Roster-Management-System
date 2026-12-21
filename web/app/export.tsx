@@ -54,12 +54,13 @@ function saveFile(d: Data) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 export function Export() {
-  const { d } = useApp();
+  const { d, canEdit } = useApp();
   const [snapshots, read] = useState<Data[]>(),
     [error, fail] = useState("");
   async function open() {
     fail("");
     read([]);
+    if (!canEdit) return;
     try {
       const response = await fetch("/api/rosters/" + d.month + "/history", {
         cache: "no-store",

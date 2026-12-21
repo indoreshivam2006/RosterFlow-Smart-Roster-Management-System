@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import {
   useApp,
+  rosterTabs,
   Pick,
   SearchBox,
   Summary,
@@ -101,7 +102,11 @@ export function Coverage({
             ))}
           </select>
           {toggle}
-          <button onClick={() => filter(embedded ? { tab: f.tab } : {}, true)}>
+          <button
+            onClick={() =>
+              filter(embedded ? { tab: f.tab, layout: f.layout } : {}, true)
+            }
+          >
             Clear filters
           </button>
           <span className="tztag">Asia/Kolkata</span>
@@ -356,7 +361,7 @@ function ServiceMatrix({
   onToggleExpand: () => void;
 }) {
   const { d, r, f, filter, inspect } = useApp();
-  const [layout, setLayout] = useState<"Matrix" | "Table">("Matrix");
+  const layout = f.layout || "Matrix";
   const days = d.dates.filter((day) => !f.day || f.day === day);
   const scoped = d.blocks.filter(
     (b) =>
@@ -386,7 +391,7 @@ function ServiceMatrix({
             <button
               type="button"
               aria-pressed={false}
-              onClick={() => setLayout("Matrix")}
+              onClick={() => filter({ layout: undefined, status: undefined })}
             >
               Matrix
             </button>
@@ -438,7 +443,7 @@ function ServiceMatrix({
             type="button"
             aria-pressed={false}
             onClick={() => {
-              setLayout("Table");
+              filter({ layout: "Table" });
               if (expanded) onToggleExpand();
             }}
           >
@@ -618,7 +623,7 @@ export function Roster() {
           sliderClass="tabslider"
           durationMs={360}
         >
-          {["Company", "Pod", "Brand", "Process", "Employee"].map((t) => (
+          {rosterTabs.map((t) => (
             <button
               key={t}
               className={tab === t ? "selected" : ""}

@@ -39,23 +39,27 @@ For live development, add `--reload --reload-dir api` to the API command. Run `n
 
 | Access | Available actions |
 | --- | --- |
-| **View mode** | Browse all six sections, filter rosters, inspect shift details, recheck coverage and download CSV files. The footer shows the last update time. |
-| **Signed-in manager** | Add, edit, archive or remove records where allowed. Preview changes, assign replacements, sync holidays, generate and finalise rosters, and inspect activity and login logs. |
+| **View mode** | Browse all six sections with fictional sample data, filter rosters, inspect shift details, recheck coverage and download the sample CSV. Saved workspace records, history and finalised snapshots stay private. The footer shows only the last update timestamp. |
+| **Signed-in manager** | View saved workspace records, history and finalised snapshots. Add, edit, archive or remove records where allowed. Preview changes, assign replacements, sync holidays, generate and finalise rosters, and inspect activity and login logs. |
 
-Select **Sign in to edit**. On a fresh local installation, choose **Create account** and enter a name, email and password of 12–128 characters. Registration signs you in. Use the profile menu to sign out, or the navigation drawer on mobile. Signing out returns the default workspace to View mode.
+Select **Sign in to edit**. On a fresh, manager-free workspace, choose **Create account** and enter a name, email and password of 12–128 characters. Registration signs you in and closes public registration for that workspace. Use the profile menu to sign out, or the navigation drawer on mobile. Signing out returns the default workspace to View mode (sample data) and reloads open tabs.
 
 Each browser profile gets an isolated workspace containing fictional records. Accounts, edits and saved versions belong to that workspace. Return with the same browser profile and cookies. A different browser or cleared cookies start a separate workspace. See [access settings and limitations](SECURITY.md) for restricted deployments.
 
 ## Workspace
 
+Each section has its own URL. The shared navigation keeps your month, manager session and the most recent filters for each section as you move between pages. Refresh restores the current section and its filters. Back and Forward revisit previous sections and months. A month change clears a day from the previous month.
+
+For example, [River coverage for January 2027](http://127.0.0.1:8000/coverage?month=2027-01&brand=river) opens the matching service blocks. A link shares the chosen view. Its data and permissions come from the recipient's own workspace. Avoid including private information in search terms when sharing URLs.
+
 | Section | What to look for |
 | --- | --- |
-| Overview | Monthly coverage, daily staffing, pending time off, pod capacity and distribution of duty counts |
-| Monthly roster | Company, pod, brand, process and employee schedules, service matrices and CSV exports of current or finalised versions |
-| Coverage | Missing staff, overlap conflicts, preference warnings, excluded employees and eligible replacements |
-| People & pods | Employee hours, fixed and preferred days off, team leads and dated service assignments |
-| Brands & rules | Brand calendars, service hours, minimum and target headcount, weekday rules and date exceptions |
-| Availability | Leave, comp-offs, unavailable hours and the Indian national or state holiday calendar |
+| [Overview](http://127.0.0.1:8000/overview) | Monthly coverage, daily staffing, pending time off, pod capacity and distribution of duty counts |
+| [Monthly roster](http://127.0.0.1:8000/roster) | Company, pod, brand, process and employee schedules, service matrices and CSV exports of current or finalised versions |
+| [Coverage](http://127.0.0.1:8000/coverage) | Missing staff, overlap conflicts, preference warnings, excluded employees and eligible replacements |
+| [People & pods](http://127.0.0.1:8000/people) | Employee hours, fixed and preferred days off, team leads and dated service assignments |
+| [Brands & rules](http://127.0.0.1:8000/brands) | Brand calendars, service hours, minimum and target headcount, weekday rules and date exceptions |
+| [Availability](http://127.0.0.1:8000/availability) | Leave, comp-offs, unavailable hours and the Indian national or state holiday calendar |
 
 ![Two River shifts affected by approved leave with an available replacement](docs/screenshots/coverage.png)
 
@@ -105,4 +109,4 @@ The Next.js interface calls FastAPI over the same origin. SQLAlchemy stores work
 - [Implementation notes](docs/learning-guide.md)
 - [Verification and test commands](docs/acceptance.md)
 - [Hosting and environment variables](docs/deployment.md)
-- [API health](http://127.0.0.1:8000/api/health) and [local OpenAPI reference](http://127.0.0.1:8000/docs)
+- [API health](http://127.0.0.1:8000/api/health) (set `DISABLE_DOCS=0` locally to enable `/docs`)

@@ -29,7 +29,7 @@ The Python process reads environment variables directly. PowerShell users can se
 | ALLOW_PUBLIC_REGISTER | When blank, registration is enabled only if `REQUIRE_LOGIN` is off and no initial manager password is supplied. |
 | ALLOWED_ORIGINS | Comma-separated origins including scheme and port when applicable. |
 | TRUST_PROXY_HEADERS | Enable only when a trusted proxy overwrites forwarded host, protocol and client headers. |
-| DISABLE_DOCS | Set 1 to hide interactive API docs. Private viewing also hides them. |
+| DISABLE_DOCS | Defaults to 1 (interactive API docs hidden). Set 0 only locally to inspect `/docs`. Private viewing always hides them. |
 | MAX_DEMO_SPACES | Defaults to 200 browser workspaces. When all active slots are occupied new visits can return 429. |
 | PORT | Container port, default 8000. |
 

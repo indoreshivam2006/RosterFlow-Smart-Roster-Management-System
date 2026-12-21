@@ -1,5 +1,11 @@
 # Implementation notes
 
+## Navigation
+
+The six Next.js App Router pages use one shared [workspace shell](../web/app/workspace-shell.tsx). The root URL also opens Overview. [Navigation](../web/app/navigation.ts) reads the month, tab and filters from the URL. Section and month changes create history entries. Filter changes replace the current entry so typing a search does not fill browser history. Dialogs remain local to the active screen.
+
+FastAPI serves the exported HTML file for each section and the matching Next.js navigation assets. When hosting the static files separately, map each extensionless page path to its own HTML file and preserve the exported navigation payloads.
+
 ## From request to monthly roster
 
 1. [The web client](../web/app/client.ts) requests `GET /api/rosters/{YYYY-MM}`. [FastAPI](../api/main.py) resolves the workspace cookie, loads its records and returns a revision together with the month.
@@ -31,7 +37,7 @@ Operating dates use Asia/Kolkata. Date ranges are inclusive. Intervals include t
 
 ## Access and transactions
 
-[Manager sessions](../api/auth.py) belong to the current browser workspace. [The interface](../web/app/page.tsx) hides change controls in View mode. The API independently checks the session before any write or preview. `validate` only reads the stored state.
+[Manager sessions](../api/auth.py) belong to the current browser workspace. [The interface](../web/app/workspace-shell.tsx) hides change controls and shows fictional sample data in View mode. The API independently checks the session before returning saved records, history, audit logs, previews or writes. `validate` returns sample data when signed out (`REQUIRE_LOGIN=0`) and reads stored state only for a signed-in manager. Signing out broadcasts a reload across tabs and clears cached data.
 
 A change sends the expected revision with `POST /api/rosters/{YYYY-MM}`. [The store](../api/db.py) advances the revision only if it still matches. Another tab's intervening edit produces HTTP 409. [The action service](../api/actions.py) applies the change, reloads the workspace and compares validated blocks. A preview rolls back the transaction, including its revision and history. A confirmed change commits and logs its author.
 

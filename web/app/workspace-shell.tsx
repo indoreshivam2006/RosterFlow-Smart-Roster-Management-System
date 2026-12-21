@@ -50,9 +50,9 @@ import {
   SlidingTrack,
 } from "./shared";
 import { Export } from "./export";
-import { Overview } from "./overview";
-import { Coverage, Roster, Day } from "./schedule";
-import { Directory, Form, labels } from "./records";
+import { useNavigation } from "./navigation";
+import { Day } from "./schedule";
+import { Form, labels } from "./records";
 
 const icons = [
   LayoutDashboard,
@@ -62,12 +62,24 @@ const icons = [
   Building2,
   CalendarClock,
 ];
-const initial = "2027-01";
 type Review = { cmd: Command; title: string; preview?: Data };
-export default function Home() {
-  const [data, set] = useState<Data>(),
-    [page, setPage] = useState<Page>("Overview"),
-    [f, filters] = useState<Filters>({});
+export default function WorkspaceShell({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const {
+    page,
+    month: selectedMonth,
+    f,
+    filter,
+    navigate,
+    navigating,
+    changeMonth,
+    table: tab,
+  } = useNavigation();
+  const [data, set] = useState<Data>();
+  const loadVersion = useRef(0);
   const [menu, toggle] = useState(false),
     [profileOpen, setProfileOpen] = useState(false),
     [authOpen, setAuthOpen] = useState(false),
@@ -86,6 +98,25 @@ export default function Home() {
     });
   const canEdit = auth.signedIn;
   const authVersion = useRef(0);
+  const identity = useRef<string | undefined>(undefined);
+  const sessionChannel = useRef<BroadcastChannel | null>(null);
+  useEffect(() => {
+    const channel = new BroadcastChannel("rosterflow-session");
+    sessionChannel.current = channel;
+    channel.onmessage = () => window.location.reload();
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) window.location.reload();
+    };
+    window.addEventListener("pageshow", restore);
+    return () => {
+      channel.close();
+      window.removeEventListener("pageshow", restore);
+    };
+  }, []);
+  const sessionChanged = () => {
+    sessionChannel.current?.postMessage("changed");
+    window.location.reload();
+  };
   const clockOffsetRef = useRef(0);
   useEffect(() => {
     const format = () => {
@@ -150,7 +181,19 @@ export default function Home() {
     detail(undefined);
     fail("");
   };
+  useEffect(() => {
+    const dismiss = () => {
+      close();
+      toggle(false);
+      setProfileOpen(false);
+      setAuthOpen(false);
+      setAuditOpen(false);
+    };
+    window.addEventListener("popstate", dismiss);
+    return () => window.removeEventListener("popstate", dismiss);
+  }, []);
   const applyAuth = useCallback((state: AuthState) => {
+    identity.current = state.user?.id;
     authVersion.current++;
     setAuth(state);
     if (!state.signedIn) {
@@ -168,49 +211,53 @@ export default function Home() {
     const version = ++authVersion.current;
     try {
       const state = await fetchAuth();
-      if (version === authVersion.current) applyAuth(state);
+      if (version !== authVersion.current) return;
+      if (identity.current && state.user?.id !== identity.current) {
+        set(undefined);
+        window.location.reload();
+        return;
+      }
+      applyAuth(state);
     } catch {
       // The API checks the session again for every change.
     }
   }, [applyAuth]);
   const handleError = (e: unknown) => {
     if (e instanceof HttpError && e.status === 401) {
-      close();
-      applyAuth({ ...auth, user: null, signedIn: false, lastUpdate: null });
-      void refreshAuth();
-      setAuthOpen(true);
-      tell("Session expired. Sign in again to edit.");
+      set(undefined);
+      window.location.reload();
     } else fail((e as Error).message);
   };
   const signOut = async () => {
     try {
-      const state = await authAction("logout");
+      await authAction("logout");
       close();
       toggle(false);
       setProfileOpen(false);
-      applyAuth(state);
-      tell("Signed out");
+      set(undefined);
+      sessionChanged();
     } catch (e) {
       fail((e as Error).message);
     }
   };
-  const go = (p: Page, filter: Filters = {}) => {
+  const go = (p: Page, filters?: Filters) => {
     close();
     toggle(false);
-    setPage(p);
-    filters(filter);
+    navigate(p, filters);
     window.scrollTo(0, 0);
   };
   const load = useCallback(
     async (month: string, silent = false) => {
+      const version = ++loadVersion.current;
       if (!silent) loading(true);
       fail("");
       try {
         const result = await request(month);
-        set(result);
-        refreshAuth();
-        if (!silent) filters({});
+        if (version !== loadVersion.current) return;
+        await refreshAuth();
+        if (version === loadVersion.current) set(result);
       } catch (e) {
+        if (version !== loadVersion.current) return;
         if (e instanceof HttpError && e.status === 401) {
           try {
             const s = await fetchAuth();
@@ -225,19 +272,19 @@ export default function Home() {
         }
         if (!silent) fail((e as Error).message);
       } finally {
-        if (!silent) loading(false);
+        if (version === loadVersion.current && !silent) loading(false);
       }
     },
     [applyAuth, refreshAuth],
   );
   useEffect(() => {
-    const timer = setTimeout(() => void load(initial), 0);
+    const timer = setTimeout(() => void load(selectedMonth), 0);
     return () => clearTimeout(timer);
-  }, [load]);
+  }, [load, selectedMonth]);
   // Silently refresh when the manager returns to this tab so roster state stays current.
   useEffect(() => {
     const month = data?.month;
-    if (!month || busy) return;
+    if (!month || month !== selectedMonth || busy) return;
     const onSync = () => {
       if (document.visibilityState !== "visible") return;
       if (editor || review || focus || auditOpen) void refreshAuth();
@@ -249,7 +296,17 @@ export default function Home() {
       window.removeEventListener("focus", onSync);
       document.removeEventListener("visibilitychange", onSync);
     };
-  }, [data?.month, editor, review, focus, auditOpen, busy, load, refreshAuth]);
+  }, [
+    selectedMonth,
+    data?.month,
+    editor,
+    review,
+    focus,
+    auditOpen,
+    busy,
+    load,
+    refreshAuth,
+  ]);
   useEffect(() => {
     if (notice) {
       const t = setTimeout(() => tell(""), 4000);
@@ -262,14 +319,14 @@ export default function Home() {
       <button
         onClick={() => {
           close();
-          void load(data?.month || initial);
+          void load(selectedMonth);
         }}
       >
         Retry / reload
       </button>
     </div>
   );
-  if (!data)
+  if (!data || data.month !== selectedMonth)
     return (
       <main className="splash">
         {auth.requireLogin && !auth.signedIn ? (
@@ -285,13 +342,9 @@ export default function Home() {
         {authOpen && (
           <AuthModal
             requireLogin={auth.requireLogin}
-            allowPublicRegister={auth.allowPublicRegister ?? !auth.requireLogin}
+            allowPublicRegister={auth.allowPublicRegister ?? false}
             close={() => setAuthOpen(false)}
-            onSuccess={(s) => {
-              applyAuth(s);
-              tell(`Signed in as ${s.user?.name || "manager"}`);
-              void load(initial);
-            }}
+            onSuccess={sessionChanged}
           />
         )}
       </main>
@@ -367,16 +420,8 @@ export default function Home() {
   const move = (n: number) => {
     const date = new Date(d.month + "-01T00:00:00Z");
     date.setUTCMonth(date.getUTCMonth() + n);
-    void load(date.toISOString().slice(0, 7));
+    changeMonth(date.toISOString().slice(0, 7));
   };
-  const tab = (f.tab ||
-    (
-      {
-        "People & pods": "people",
-        "Brands & rules": "brands",
-        Availability: "availability",
-      } as Record<string, string>
-    )[page]) as Table;
   const block =
     focus &&
     d.blocks.find((b) => b.day === focus.day && b.service === focus.service);
@@ -417,8 +462,8 @@ export default function Home() {
         canEdit,
         r,
         f,
-        filter: (change, clear) =>
-          filters(clear ? change : { ...f, ...change }),
+        table: tab,
+        filter,
         go,
         edit,
         act,
@@ -489,7 +534,7 @@ export default function Home() {
                     max="2099-12"
                     onChange={(e) => {
                       if (e.target.validity.valid && e.target.value)
-                        void load(e.target.value);
+                        changeMonth(e.target.value);
                     }}
                   />
                 </label>
@@ -589,7 +634,7 @@ export default function Home() {
                           type="button"
                           onClick={() => {
                             setProfileOpen(false);
-                            void load(liveNow.month);
+                            changeMonth(liveNow.month);
                           }}
                         >
                           <CalendarDays />
@@ -642,7 +687,7 @@ export default function Home() {
               </div>
             </div>
           </header>
-          <div className="heroinner">
+          <div className="heroinner" inert={navigating}>
             <div>
               <h1>{headings[index]}</h1>
               <p>{subtitles[index]}</p>
@@ -791,7 +836,7 @@ export default function Home() {
             </div>
           </div>
         </aside>
-        <div className="content">
+        <div className="content" inert={navigating} aria-busy={navigating}>
           <main className={index === 0 ? "overmain" : ""}>
             {!editor && !review && !focus && warning}
             {!d.roster && (
@@ -813,15 +858,7 @@ export default function Home() {
               </div>
             )}
             <div key={page} className="pagepane">
-              {index === 0 ? (
-                <Overview />
-              ) : index === 1 ? (
-                <Roster />
-              ) : index === 2 ? (
-                <Coverage />
-              ) : (
-                <Directory table={tab} />
-              )}
+              {children}
             </div>
             <div className="auditbar">
               {canEdit ? (
@@ -838,7 +875,7 @@ export default function Home() {
               ) : (
                 <>
                   <span className="viewmode">
-                    <Eye size={14} /> View mode
+                    <Eye size={14} /> View mode · Sample data
                   </span>
                   <span>
                     Last update ·{" "}
@@ -858,12 +895,9 @@ export default function Home() {
       {authOpen && (
         <AuthModal
           requireLogin={auth.requireLogin}
-          allowPublicRegister={auth.allowPublicRegister ?? !auth.requireLogin}
+          allowPublicRegister={auth.allowPublicRegister ?? false}
           close={() => setAuthOpen(false)}
-          onSuccess={(s) => {
-            applyAuth(s);
-            tell(`Signed in as ${s.user?.name || "manager"}`);
-          }}
+          onSuccess={sessionChanged}
         />
       )}
       {canEdit && auditOpen && <AuditModal close={() => setAuditOpen(false)} />}

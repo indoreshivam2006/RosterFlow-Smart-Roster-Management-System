@@ -29,6 +29,12 @@ export const pages = [
   "Availability",
 ] as const;
 export type Page = (typeof pages)[number];
+export const directoryTabs: Partial<Record<Page, Table[]>> = {
+  "People & pods": ["people", "pods", "allocations"],
+  "Brands & rules": ["brands", "services", "processes", "rules"],
+  Availability: ["availability", "holidays"],
+};
+export const rosterTabs = ["Company", "Pod", "Brand", "Process", "Employee"];
 export type Filters = {
   pod?: string;
   person?: string;
@@ -40,9 +46,11 @@ export type Filters = {
   monthOnly?: boolean;
   search?: string;
   tab?: string;
+  layout?: "Table";
 };
 export type Editor = { table: Table; row?: Row; defaults?: Partial<Row> };
 export type Context = {
+  table: Table;
   canEdit: boolean;
   d: Data;
   r: Records;
@@ -224,13 +232,27 @@ export function SlidingTrack({
 
 export function SearchBox() {
   const { f, filter } = useApp();
+  const input = useRef<HTMLInputElement>(null);
+  // Keep keystrokes synchronous while the router catches up to the address bar.
+  useLayoutEffect(() => {
+    const value = f.search ?? "";
+    if (
+      input.current &&
+      (new URLSearchParams(window.location.search).get("search") ?? "") ===
+        value &&
+      input.current.value !== value
+    ) {
+      input.current.value = value;
+    }
+  }, [f.search]);
   return (
     <label className="search">
       <Search />
       <input
         aria-label="Search"
         placeholder="Search…"
-        value={f.search || ""}
+        ref={input}
+        defaultValue={f.search || ""}
         onChange={(e) => filter({ search: e.target.value })}
       />
     </label>
