@@ -1,5 +1,7 @@
 # RosterFlow
 
+**[Open RosterFlow on Render](https://rosterflow-p6bu.onrender.com/overview?month=2027-01)** · Explore January 2027 in View mode. Select **Sign in to edit** to use the manager credentials supplied privately.
+
 RosterFlow helps operations managers plan a month of work across client brands. It generates a draft, shows which services are short of staff and checks the impact of changes before a manager saves them.
 
 [Run locally](#run-locally) · [Access](#viewing-and-editing) · [Scheduling decisions](#scheduling-decisions) · [Test results](docs/acceptance.md) · [Deployment](docs/deployment.md)
@@ -50,16 +52,16 @@ Each browser profile gets an isolated workspace containing fictional records. Ac
 
 Each section has its own URL. The shared navigation keeps your month, manager session and the most recent filters for each section as you move between pages. Refresh restores the current section and its filters. Back and Forward revisit previous sections and months. A month change clears a day from the previous month.
 
-For example, [River coverage for January 2027](http://127.0.0.1:8000/coverage?month=2027-01&brand=river) opens the matching service blocks. A link shares the chosen view. Its data and permissions come from the recipient's own workspace. Avoid including private information in search terms when sharing URLs.
+For example, [River coverage for January 2027](https://rosterflow-p6bu.onrender.com/coverage?month=2027-01&brand=river) opens the matching service blocks. A link shares the chosen view. Its data and permissions come from the recipient's own workspace. Avoid including private information in search terms when sharing URLs.
 
 | Section | What to look for |
 | --- | --- |
-| [Overview](http://127.0.0.1:8000/overview) | Monthly coverage, daily staffing, pending time off, pod capacity and distribution of duty counts |
-| [Monthly roster](http://127.0.0.1:8000/roster) | Company, pod, brand, process and employee schedules, service matrices and CSV exports of current or finalised versions |
-| [Coverage](http://127.0.0.1:8000/coverage) | Missing staff, overlap conflicts, preference warnings, excluded employees and eligible replacements |
-| [People & pods](http://127.0.0.1:8000/people) | Employee hours, fixed and preferred days off, team leads and dated service assignments |
-| [Brands & rules](http://127.0.0.1:8000/brands) | Brand calendars, service hours, minimum and target headcount, weekday rules and date exceptions |
-| [Availability](http://127.0.0.1:8000/availability) | Leave, comp-offs, unavailable hours and the Indian national or state holiday calendar |
+| [Overview](https://rosterflow-p6bu.onrender.com/overview) | Monthly coverage, daily staffing, pending time off, pod capacity and distribution of duty counts |
+| [Monthly roster](https://rosterflow-p6bu.onrender.com/roster) | Company, pod, brand, process and employee schedules, service matrices and CSV exports of current or finalised versions |
+| [Coverage](https://rosterflow-p6bu.onrender.com/coverage) | Missing staff, overlap conflicts, preference warnings, excluded employees and eligible replacements |
+| [People & pods](https://rosterflow-p6bu.onrender.com/people) | Employee hours, fixed and preferred days off, team leads and dated service assignments |
+| [Brands & rules](https://rosterflow-p6bu.onrender.com/brands) | Brand calendars, service hours, minimum and target headcount, weekday rules and date exceptions |
+| [Availability](https://rosterflow-p6bu.onrender.com/availability) | Leave, comp-offs, unavailable hours and the Indian national or state holiday calendar |
 
 ![Two River shifts affected by approved leave with an available replacement](docs/screenshots/coverage.png)
 

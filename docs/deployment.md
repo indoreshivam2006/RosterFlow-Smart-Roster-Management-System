@@ -1,8 +1,12 @@
 # Deployment and configuration
 
+**[Live application](https://rosterflow-p6bu.onrender.com/overview?month=2027-01)** · [Render health check](https://rosterflow-p6bu.onrender.com/api/health)
+
+The public deployment was checked in Chrome. Signed-out visitors saw fictional data. Manager login, all six sections, refresh while signed in and logout worked. The health endpoint returned `ready: true`. Keep manager credentials out of this repository.
+
 **Local application** · [RosterFlow](http://127.0.0.1:8000) · [Database readiness](http://127.0.0.1:8000/api/health)
 
-No public URL has been verified for this release. The repository includes a Dockerfile, a PostgreSQL Compose configuration and a Render blueprint. The local application runs without Docker using [the Windows setup](../README.md#run-locally).
+The repository includes a Dockerfile, a PostgreSQL Compose configuration and a Render blueprint. The local application runs without Docker using [the Windows setup](../README.md#run-locally).
 
 ## Choose an access policy
 
