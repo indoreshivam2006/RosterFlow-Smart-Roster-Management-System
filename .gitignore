@@ -35,7 +35,7 @@ secrets.*
 node_modules/
 .next/
 out/
-coverage/
+/coverage/
 *.tsbuildinfo
 test-results/
 playwright-report/
